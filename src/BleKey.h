@@ -14,9 +14,6 @@ public:
     void setBatteryLevel(uint8_t percent);
 
 private:
-    void createBatteryService();
-    void startAdvertising();
-
     bool _active = false;
     uint8_t _battery = 100;
 };

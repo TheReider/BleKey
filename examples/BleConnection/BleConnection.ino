@@ -17,7 +17,7 @@ void setup() {
     }
 
     keyboard.setBatteryLevel(100);
-    Serial.println("BLE started. Connect to \"ESP32 BleKey Test\".");
+    Serial.println("BLE started as HID keyboard. Pair with \"ESP32 BleKey Test\".");
 }
 
 void loop() {
