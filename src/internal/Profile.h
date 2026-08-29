@@ -6,27 +6,18 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include <BLE2902.h>
-#include <BLEDevice.h>
-#include <BLEServer.h>
-
 namespace profile {
-
-    constexpr uint16_t UUID_BATTERY_SERVICE = 0x180F;
-    constexpr uint16_t UUID_BATTERY_LEVEL   = 0x2A19;
-
-    constexpr uint16_t UUID_HID_SERVICE       = 0x1812;
-    constexpr uint16_t UUID_HID_INFORMATION   = 0x2A4A;
-    constexpr uint16_t UUID_HID_REPORT_MAP    = 0x2A4B;
-    constexpr uint16_t UUID_HID_CONTROL_POINT = 0x2A4C;
-    constexpr uint16_t UUID_HID_REPORT        = 0x2A4D;
-    constexpr uint16_t UUID_REPORT_REFERENCE  = 0x2908;
 
     constexpr uint16_t APPEARANCE_HID_KEYBOARD = 0x03C1;
 
     constexpr uint8_t REPORT_ID_KEYBOARD = 1;
     constexpr uint8_t REPORT_ID_MEDIA    = 2;
-    constexpr uint8_t REPORT_TYPE_INPUT  = 1;
+
+    // PnP ID (DIS 0x2A50): host identifies vendor/product. Source 0x02 = USB VID.
+    constexpr uint8_t  PNP_VENDOR_ID_SOURCE = 0x02;
+    constexpr uint16_t PNP_VENDOR_ID        = 0x303A; // Espressif
+    constexpr uint16_t PNP_PRODUCT_ID       = 0x0001;
+    constexpr uint16_t PNP_VERSION          = 0x0100;
 
     const uint8_t kReportMap[] = {
         0x05, 0x01,       // Usage Page (Generic Desktop)
@@ -71,21 +62,5 @@ namespace profile {
     };
 
     const size_t kReportMapSize = sizeof(kReportMap);
-
-    inline void addReportReference(BLECharacteristic* characteristic, uint8_t reportId) {
-        BLEDescriptor* reference = new BLEDescriptor(BLEUUID((uint16_t)UUID_REPORT_REFERENCE));
-        uint8_t value[] = {reportId, REPORT_TYPE_INPUT};
-        reference->setValue(value, sizeof(value));
-        characteristic->addDescriptor(reference);
-    }
-
-    inline BLECharacteristic* createInputReport(BLEService* hidService, uint8_t reportId) {
-        BLECharacteristic* report = hidService->createCharacteristic(
-            UUID_HID_REPORT,
-            BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_NOTIFY);
-        report->addDescriptor(new BLE2902());
-        addReportReference(report, reportId);
-        return report;
-    }
 
 } // namespace profile

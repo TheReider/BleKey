@@ -5,6 +5,10 @@
 
 #include <stdint.h>
 
+#include "internal/Key.h"
+#include "internal/Keys.h"
+#include "internal/MediaKeys.h"
+
 class BleKey {
 public:
     bool begin(const char* deviceName = "ESP32 BleKey");
@@ -12,6 +16,10 @@ public:
 
     bool isConnected() const;
     void setBatteryLevel(uint8_t percent);
+
+    void press(Key key);
+    void release(Key key);
+    void tap(Key key);
 
 private:
     bool _active = false;

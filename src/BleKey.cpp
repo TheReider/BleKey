@@ -5,14 +5,16 @@
 
 #include "internal/Profile.h"
 
-#include <BLE2902.h>
+#include <Arduino.h>
 #include <BLEDevice.h>
+#include <BLEHIDDevice.h>
 #include <BLEServer.h>
+#include <BLESecurity.h>
 
 namespace {
 
     BLEServer*         server             = nullptr;
-    BLECharacteristic* batteryLevelChar   = nullptr;
+    BLEHIDDevice*      hid                = nullptr;
     BLECharacteristic* hidReportChar      = nullptr;
     BLECharacteristic* hidMediaReportChar = nullptr;
     bool               connected          = false;
@@ -28,39 +30,33 @@ namespace {
         }
     };
 
-    void createBatteryService(uint8_t* battery) {
-        BLEService* batteryService = server->createService(profile::UUID_BATTERY_SERVICE);
-        batteryLevelChar = batteryService->createCharacteristic(profile::UUID_BATTERY_LEVEL, BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_NOTIFY);
-        batteryLevelChar->addDescriptor(new BLE2902());
-        batteryLevelChar->setValue(battery, 1);
-        batteryService->start();
+    void createHid() {
+        hid = new BLEHIDDevice(server);
+        hidReportChar = hid->inputReport(profile::REPORT_ID_KEYBOARD);
+        hidMediaReportChar = hid->inputReport(profile::REPORT_ID_MEDIA);
+
+        hid->manufacturer()->setValue("ESP32 BleKey");
+        hid->pnp(profile::PNP_VENDOR_ID_SOURCE, profile::PNP_VENDOR_ID, profile::PNP_PRODUCT_ID, profile::PNP_VERSION);
+        hid->hidInfo(0x00, 0x01);
     }
 
-    void createHidService() {
-        BLEService* hidService = server->createService(profile::UUID_HID_SERVICE);
+    void enableBonding() {
+        BLESecurity* security = new BLESecurity();
+        security->setAuthenticationMode(ESP_LE_AUTH_BOND);
+    }
 
-        BLECharacteristic* hidInfo = hidService->createCharacteristic(profile::UUID_HID_INFORMATION, BLECharacteristic::PROPERTY_READ);
-        const uint8_t hidInfoValue[] = {0x11, 0x01, 0x00, 0x03};
-        hidInfo->setValue(hidInfoValue, sizeof(hidInfoValue));
-
-        BLECharacteristic* reportMap = hidService->createCharacteristic(profile::UUID_HID_REPORT_MAP, BLECharacteristic::PROPERTY_READ);
-        reportMap->setValue(profile::kReportMap, profile::kReportMapSize);
-
-        hidService->createCharacteristic(profile::UUID_HID_CONTROL_POINT, BLECharacteristic::PROPERTY_WRITE_NR);
-
-        hidReportChar = profile::createInputReport(hidService, profile::REPORT_ID_KEYBOARD);
-        hidMediaReportChar = profile::createInputReport(hidService, profile::REPORT_ID_MEDIA);
-
-        hidService->start();
+    void startHid(uint8_t battery) {
+        hid->reportMap(const_cast<uint8_t*>(profile::kReportMap), static_cast<uint16_t>(profile::kReportMapSize));
+        hid->startServices();
+        hid->setBatteryLevel(battery);
     }
 
     void startAdvertising() {
         BLEAdvertising* advertising = BLEDevice::getAdvertising();
         advertising->setAppearance(profile::APPEARANCE_HID_KEYBOARD);
-        advertising->addServiceUUID(profile::UUID_HID_SERVICE);
-        advertising->addServiceUUID(profile::UUID_BATTERY_SERVICE);
+        advertising->addServiceUUID(hid->hidService()->getUUID());
         advertising->setScanResponse(true);
-        BLEDevice::startAdvertising();
+        advertising->start();
     }
 
 } // namespace
@@ -73,8 +69,10 @@ bool BleKey::begin(const char* deviceName) {
     BLEDevice::init(deviceName);
     server = BLEDevice::createServer();
     server->setCallbacks(new ServerCallbacks());
-    createBatteryService(&_battery);
-    createHidService();
+
+    createHid();
+    enableBonding();
+    startHid(_battery);
     startAdvertising();
 
     _active = true;
@@ -88,11 +86,61 @@ void BleKey::end() {
 
     BLEDevice::deinit(true);
     server             = nullptr;
-    batteryLevelChar   = nullptr;
+    hid                = nullptr;
     hidReportChar      = nullptr;
     hidMediaReportChar = nullptr;
     connected          = false;
     _active            = false;
+}
+
+void BleKey::press(Key key) {
+    if (!connected) {
+        return;
+    }
+
+    if (key.isMedia()) {
+        const uint16_t usage = key.code();
+        uint8_t down[] = {static_cast<uint8_t>(usage), static_cast<uint8_t>(usage >> 8)};
+        hidMediaReportChar->setValue(down, sizeof(down));
+        hidMediaReportChar->notify();
+        return;
+    }
+
+    const uint8_t usage = static_cast<uint8_t>(key.code());
+    uint8_t report[8]   = {};
+    if (usage >= 0xE0 && usage <= 0xE7) {
+        report[0] = static_cast<uint8_t>(1u << (usage - 0xE0));
+    } else if (usage != 0) {
+        report[2] = usage;
+    } else {
+        return;
+    }
+
+    hidReportChar->setValue(report, sizeof(report));
+    hidReportChar->notify();
+}
+
+void BleKey::release(Key key) {
+    if (!connected) {
+        return;
+    }
+
+    if (key.isMedia()) {
+        uint8_t up[] = {0, 0};
+        hidMediaReportChar->setValue(up, sizeof(up));
+        hidMediaReportChar->notify();
+        return;
+    }
+
+    uint8_t empty[8] = {};
+    hidReportChar->setValue(empty, sizeof(empty));
+    hidReportChar->notify();
+}
+
+void BleKey::tap(Key key) {
+    press(key);
+    delay(10);
+    release(key);
 }
 
 bool BleKey::isConnected() const {
@@ -105,10 +153,7 @@ void BleKey::setBatteryLevel(uint8_t percent) {
     }
     _battery = percent;
 
-    if (batteryLevelChar != nullptr) {
-        batteryLevelChar->setValue(&_battery, 1);
-        if (connected) {
-            batteryLevelChar->notify();
-        }
+    if (hid != nullptr) {
+        hid->setBatteryLevel(_battery);
     }
 }
