@@ -8,6 +8,7 @@ Arduino library for ESP32 that appears to the host as a Bluetooth Low Energy HID
 - Battery Service with notifiable charge level
 - Connection status and configurable device name
 - `press`, `release`, and `tap` for one keyboard or media key
+- Parse and format key names (`KEY_F13`, `KEY_MEDIA_MUTE`, `none`) for sketches and serial UIs
 
 ## Requirements
 
@@ -16,13 +17,12 @@ Arduino library for ESP32 that appears to the host as a Bluetooth Low Energy HID
 
 ## Installation
 
-Place the library in your Arduino `libraries` folder:
+This library is **not** available in the Arduino Library Manager. Install it from a ZIP download:
 
-```text
-Arduino/libraries/ESP32-BleKey
-```
-
-Restart the Arduino IDE afterwards.
+1. Install the [ESP32 board support](https://github.com/espressif/arduino-esp32#installation-instructions) in the Arduino IDE (BLE enabled).
+2. On GitHub, open this repository and choose **Code → Download ZIP**.
+3. In the Arduino IDE: **Sketch → Include Library → Add .ZIP Library…** and select the downloaded ZIP file.
+4. Open **File → Examples → ESP32 BleKey → BleConnection** to get started.
 
 ## Usage
 
@@ -59,6 +59,13 @@ See `examples/BleConnection` for connect and disconnect logging, and `examples/V
 | `void press(Key key)` | Sends a key-down report (`KEY_RETURN`, `KEY_MEDIA_VOLUME_UP`, …). |
 | `void release(Key key)` | Sends an empty report for that key type. |
 | `void tap(Key key)` | `press`, 10 ms, `release`. |
+
+`Key` defaults to unbound (`code` 0). Included via `BleKey.h`:
+
+| Function | Description |
+| --- | --- |
+| `bool parseKeyName(const char* name, Key& key)` | Fills `key` from `"KEY_RETURN"`, `"KEY_MEDIA_MUTE"`, `"none"`, or `""`. Returns `false` for unknown names. |
+| `const char* keyName(Key key)` | Canonical name, or `""` if unbound. |
 
 ## License
 
