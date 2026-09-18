@@ -7,6 +7,7 @@
 
 class Key {
 public:
+    constexpr Key() : _media(false), _code(0) {}
     constexpr Key(uint8_t keyboardUsage) : _media(false), _code(keyboardUsage) {}
 
     static constexpr Key media(uint16_t consumerUsage) {

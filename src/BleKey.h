@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #include "internal/Key.h"
+#include "internal/KeyNames.h"
 #include "internal/Keys.h"
 #include "internal/MediaKeys.h"
 
