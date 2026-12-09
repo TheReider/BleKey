@@ -18,6 +18,9 @@ public:
     bool isConnected() const;
     void setBatteryLevel(uint8_t percent);
 
+    // LE Secure Connections pairing (default: on)
+    void setSecureConnections(bool enable);
+
     void press(Key key);
     void release(Key key);
     void tap(Key key);
@@ -25,4 +28,5 @@ public:
 private:
     bool _active = false;
     uint8_t _battery = 100;
+    bool _secureConnections = true;
 };

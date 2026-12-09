@@ -6,57 +6,41 @@
 #include "internal/Profile.h"
 
 #include <Arduino.h>
-#include <BLEDevice.h>
-#include <BLEHIDDevice.h>
-#include <BLEServer.h>
-#include <BLESecurity.h>
+#include <esp_arduino_version.h>
+
+#if ESP_ARDUINO_VERSION_MAJOR < 4
+#error "ESP32 BleKey 0.2+ requires Arduino-ESP32 core 4.x. For core 3.x install ESP32 BleKey 0.1.0."
+#endif
+
+#include <BLE.h>
 
 namespace {
 
-    BLEServer*         server             = nullptr;
-    BLEHIDDevice*      hid                = nullptr;
-    BLECharacteristic* hidReportChar      = nullptr;
-    BLECharacteristic* hidMediaReportChar = nullptr;
-    bool               connected          = false;
+    BLEServer         server;
+    BLEHIDDevice*     hid = nullptr;
+    BLECharacteristic hidReportChar;
+    BLECharacteristic hidMediaReportChar;
 
-    class ServerCallbacks : public BLEServerCallbacks {
-        void onConnect(BLEServer*) override {
-            connected = true;
-        }
+    void setupSecurity(bool secureConnections) {
+        BLESecurity security = BLE.getSecurity();
+        security.setAuthenticationMode(true, false, secureConnections); // bonding, no MITM (no display/keypad)
+    }
 
-        void onDisconnect(BLEServer* pServer) override {
-            connected = false;
-            pServer->startAdvertising();
-        }
-    };
-
-    void createHid() {
+    void setupHid() {
         hid = new BLEHIDDevice(server);
-        hidReportChar = hid->inputReport(profile::REPORT_ID_KEYBOARD);
-        hidMediaReportChar = hid->inputReport(profile::REPORT_ID_MEDIA);
-
-        hid->manufacturer()->setValue("ESP32 BleKey");
+        hid->manufacturer("ESP32 BleKey");
         hid->pnp(profile::PNP_VENDOR_ID_SOURCE, profile::PNP_VENDOR_ID, profile::PNP_PRODUCT_ID, profile::PNP_VERSION);
         hid->hidInfo(0x00, 0x01);
+        hid->reportMap(profile::kReportMap, static_cast<uint16_t>(profile::kReportMapSize));
+        hidReportChar      = hid->inputReport(profile::REPORT_ID_KEYBOARD);
+        hidMediaReportChar = hid->inputReport(profile::REPORT_ID_MEDIA);
     }
 
-    void enableBonding() {
-        BLESecurity* security = new BLESecurity();
-        security->setAuthenticationMode(ESP_LE_AUTH_BOND);
-    }
-
-    void startHid(uint8_t battery) {
-        hid->reportMap(const_cast<uint8_t*>(profile::kReportMap), static_cast<uint16_t>(profile::kReportMapSize));
-        hid->startServices();
-        hid->setBatteryLevel(battery);
-    }
-
-    void startAdvertising() {
-        BLEAdvertising* advertising = BLEDevice::getAdvertising();
-        advertising->setAppearance(profile::APPEARANCE_HID_KEYBOARD);
-        advertising->addServiceUUID(hid->hidService()->getUUID());
-        advertising->setScanResponse(true);
-        advertising->start();
+    void setupAdvertising() {
+        BLEAdvertising advertising = BLE.getAdvertising();
+        advertising.setAppearance(profile::APPEARANCE_HID_KEYBOARD);
+        advertising.addServiceUUID(hid->hidService().getUUID());
+        advertising.setScanResponse(true);
     }
 
 } // namespace
@@ -66,14 +50,24 @@ bool BleKey::begin(const char* deviceName) {
         return true;
     }
 
-    BLEDevice::init(deviceName);
-    server = BLEDevice::createServer();
-    server->setCallbacks(new ServerCallbacks());
+    if (!BLE.begin(deviceName)) {
+        return false;
+    }
 
-    createHid();
-    enableBonding();
-    startHid(_battery);
-    startAdvertising();
+    setupSecurity(_secureConnections);
+    server = BLE.createServer();
+    server.advertiseOnDisconnect(true);
+    setupHid();
+
+    if (!server.start()) {
+        return false;
+    }
+    hid->setBatteryLevel(_battery);
+
+    setupAdvertising();
+    if (!BLE.getAdvertising().start()) {
+        return false;
+    }
 
     _active = true;
     return true;
@@ -84,25 +78,24 @@ void BleKey::end() {
         return;
     }
 
-    BLEDevice::deinit(true);
-    server             = nullptr;
+    BLE.end(true);
+    server             = BLEServer();
     hid                = nullptr;
-    hidReportChar      = nullptr;
-    hidMediaReportChar = nullptr;
-    connected          = false;
+    hidReportChar      = BLECharacteristic();
+    hidMediaReportChar = BLECharacteristic();
     _active            = false;
 }
 
 void BleKey::press(Key key) {
-    if (!connected) {
+    if (!isConnected()) {
         return;
     }
 
     if (key.isMedia()) {
         const uint16_t usage = key.code();
         uint8_t down[] = {static_cast<uint8_t>(usage), static_cast<uint8_t>(usage >> 8)};
-        hidMediaReportChar->setValue(down, sizeof(down));
-        hidMediaReportChar->notify();
+        hidMediaReportChar.setValue(down, sizeof(down));
+        hidMediaReportChar.notify();
         return;
     }
 
@@ -116,25 +109,25 @@ void BleKey::press(Key key) {
         return;
     }
 
-    hidReportChar->setValue(report, sizeof(report));
-    hidReportChar->notify();
+    hidReportChar.setValue(report, sizeof(report));
+    hidReportChar.notify();
 }
 
 void BleKey::release(Key key) {
-    if (!connected) {
+    if (!isConnected()) {
         return;
     }
 
     if (key.isMedia()) {
         uint8_t up[] = {0, 0};
-        hidMediaReportChar->setValue(up, sizeof(up));
-        hidMediaReportChar->notify();
+        hidMediaReportChar.setValue(up, sizeof(up));
+        hidMediaReportChar.notify();
         return;
     }
 
     uint8_t empty[8] = {};
-    hidReportChar->setValue(empty, sizeof(empty));
-    hidReportChar->notify();
+    hidReportChar.setValue(empty, sizeof(empty));
+    hidReportChar.notify();
 }
 
 void BleKey::tap(Key key) {
@@ -144,7 +137,7 @@ void BleKey::tap(Key key) {
 }
 
 bool BleKey::isConnected() const {
-    return _active && connected;
+    return _active && server.getConnectedCount() > 0;
 }
 
 void BleKey::setBatteryLevel(uint8_t percent) {
@@ -156,4 +149,8 @@ void BleKey::setBatteryLevel(uint8_t percent) {
     if (hid != nullptr) {
         hid->setBatteryLevel(_battery);
     }
+}
+
+void BleKey::setSecureConnections(bool enable) {
+    _secureConnections = enable;
 }

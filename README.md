@@ -32,9 +32,9 @@ void loop() {
 
 Pairs as a standard BLE keyboard with Windows, macOS, Linux, Android and iOS.
 
-Requires an ESP32 with Bluetooth LE and the [Arduino-ESP32](https://github.com/espressif/arduino-esp32) core **3.x** (tested with 3.3.11).
+Requires an ESP32 with Bluetooth LE and the [Arduino-ESP32](https://github.com/espressif/arduino-esp32) core **4.x** (tested with 4.0.0).
 
-> **Note:** Arduino-ESP32 4.x changed the BLE API and is not supported yet. Support is planned for the next release.
+> **Using core 3.x?** Install version **0.1.0** of this library (Library Manager: pick 0.1.0 from the version dropdown, or download the [0.1.0 release](https://github.com/TheReider/BleKey/releases/tag/0.1.0)).
 
 ## Installation
 
@@ -94,6 +94,7 @@ void loop() {
 | `void end()` | Stops BLE. |
 | `bool isConnected() const` | `true` while a host is connected. |
 | `void setBatteryLevel(uint8_t percent)` | Battery level 0–100. Notifies the host when connected. |
+| `void setSecureConnections(bool enable)` | Use LE Secure Connections for pairing (default: `true`). Set to `false` only for old hosts that cannot pair otherwise. Call before `begin()`. |
 | `void press(Key key)` | Sends a key-down report (`KEY_RETURN`, `KEY_MEDIA_VOLUME_UP`, …). |
 | `void release(Key key)` | Sends an empty report for that key type. |
 | `void tap(Key key)` | `press`, 10 ms, `release`. |
