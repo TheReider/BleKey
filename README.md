@@ -32,7 +32,9 @@ void loop() {
 
 Pairs as a standard BLE keyboard with Windows, macOS, Linux, Android and iOS.
 
-Requires an ESP32 with Bluetooth LE and the [Arduino-ESP32](https://github.com/espressif/arduino-esp32) core.
+Requires an ESP32 with Bluetooth LE and the [Arduino-ESP32](https://github.com/espressif/arduino-esp32) core **3.x** (tested with 3.3.11).
+
+> **Note:** Arduino-ESP32 4.x changed the BLE API and is not supported yet. Support is planned for the next release.
 
 ## Installation
 
