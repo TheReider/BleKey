@@ -1,30 +1,6 @@
-# ESP32-BleKey
+# ESP32 BleKey
 
-Arduino library for ESP32 that appears to the host as a Bluetooth Low Energy HID keyboard.
-
-## Features
-
-- Advertises as a HID keyboard with a standard keyboard report (through F24) and consumer/media reports
-- Battery Service with notifiable charge level
-- Connection status and configurable device name
-- `press`, `release`, and `tap` for one keyboard or media key
-- Parse and format key names (`KEY_F13`, `KEY_MEDIA_MUTE`, `none`) for sketches and serial UIs
-
-## Requirements
-
-- ESP32 board
-- [Arduino-ESP32](https://github.com/espressif/arduino-esp32) with BLE enabled
-
-## Installation
-
-This library is **not** available in the Arduino Library Manager. Install it from a ZIP download:
-
-1. Install the [ESP32 board support](https://github.com/espressif/arduino-esp32#installation-instructions) in the Arduino IDE (BLE enabled).
-2. On GitHub, open this repository and choose **Code → Download ZIP**.
-3. In the Arduino IDE: **Sketch → Include Library → Add .ZIP Library…** and select the downloaded ZIP file.
-4. Open **File → Examples → ESP32 BleKey → BleConnection** to get started.
-
-## Usage
+Turn an ESP32 into a **Bluetooth Low Energy HID keyboard**. Use it for macro pads, stream-deck style controllers, media knobs, foot switches and anything else that should "press a key" wirelessly.
 
 ```cpp
 #include <BleKey.h>
@@ -33,20 +9,80 @@ BleKey keyboard;
 
 void setup() {
     keyboard.begin("ESP32 BleKey");
-    keyboard.setBatteryLevel(100);
 }
 
 void loop() {
     if (keyboard.isConnected()) {
-        keyboard.tap(KEY_RETURN);
-        delay(1000);
+        keyboard.tap(KEY_MEDIA_VOLUME_UP);
+        delay(2000);
     }
 }
 ```
 
-Pair the advertised name in the host Bluetooth settings (default: `ESP32 BleKey`).
+## Why BleKey?
 
-See `examples/BleConnection` for connect and disconnect logging, and `examples/VolumeToggle` for volume up/down every two seconds.
+- **No extra dependencies:** uses the BLE library that ships with Arduino-ESP32. No NimBLE or other libraries to install.
+- **One `Key` type for everything:** normal keys, modifiers and consumer/media keys all go through the same `press` / `release` / `tap` calls.
+- **F13–F24 included:** keys no real keyboard has, ideal for binding macros in OBS, AutoHotkey, Stream Deck software or your OS without colliding with existing shortcuts.
+- **Key names at runtime:** `parseKeyName("KEY_F13", key)` and `keyName(key)` turn keys into strings and back. Store bindings in flash, send them over Serial or a web UI, and remap your device without reflashing.
+- **Battery Service:** report the charge level to the host.
+- **Small and readable:** a handful of methods, MIT licensed.
+
+## Works with
+
+Pairs as a standard BLE keyboard with Windows, macOS, Linux, Android and iOS.
+
+Requires an ESP32 with Bluetooth LE and the [Arduino-ESP32](https://github.com/espressif/arduino-esp32) core.
+
+## Installation
+
+### Arduino IDE (ZIP)
+
+1. Install the [ESP32 board support](https://github.com/espressif/arduino-esp32#installation-instructions) in the Arduino IDE.
+2. On GitHub, choose **Code → Download ZIP**.
+3. In the Arduino IDE: **Sketch → Include Library → Add .ZIP Library…** and select the ZIP.
+4. Open **File → Examples → ESP32 BleKey → BleConnection**.
+
+### Manual
+
+Clone this repository into your Arduino `libraries` folder:
+
+```
+git clone https://github.com/TheReider/BleKey.git
+```
+
+## Usage
+
+1. Call `begin()` with the name the device should advertise.
+2. Pair it in the host's Bluetooth settings.
+3. Send keys with `tap()`, or `press()` / `release()` to hold them.
+
+### Configurable bindings
+
+Key names make it easy to keep bindings outside the code, e.g. received over Serial:
+
+```cpp
+Key binding = KEY_F13;
+
+void loop() {
+    if (Serial.available()) {
+        String name = Serial.readStringUntil('\n');
+        name.trim();
+        Key parsed;
+        if (parseKeyName(name.c_str(), parsed)) {
+            binding = parsed;                // e.g. "KEY_MEDIA_PLAY_PAUSE"
+            Serial.println(keyName(binding));
+        }
+    }
+}
+```
+
+## Examples
+
+| Example | What it shows |
+| --- | --- |
+| [`BleConnection`](examples/BleConnection) | Start advertising and log connect / disconnect. |
+| [`VolumeToggle`](examples/VolumeToggle) | Send volume up / down every two seconds. |
 
 ## API
 
@@ -66,6 +102,12 @@ See `examples/BleConnection` for connect and disconnect logging, and `examples/V
 | --- | --- |
 | `bool parseKeyName(const char* name, Key& key)` | Fills `key` from `"KEY_RETURN"`, `"KEY_MEDIA_MUTE"`, `"none"`, or `""`. Returns `false` for unknown names. |
 | `const char* keyName(Key key)` | Canonical name, or `""` if unbound. |
+
+Available key constants are listed in [`src/internal/Keys.h`](src/internal/Keys.h) and [`src/internal/MediaKeys.h`](src/internal/MediaKeys.h).
+
+## Contributing
+
+Bug reports, feature requests and pull requests are welcome. Please open an [issue](https://github.com/TheReider/BleKey/issues).
 
 ## License
 
