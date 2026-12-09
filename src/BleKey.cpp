@@ -43,6 +43,15 @@ namespace {
         advertising.setScanResponse(true);
     }
 
+    void teardown(bool releaseMemory) {
+        BLE.end(releaseMemory);
+        delete hid;
+        hid                = nullptr;
+        server             = BLEServer();
+        hidReportChar      = BLECharacteristic();
+        hidMediaReportChar = BLECharacteristic();
+    }
+
 } // namespace
 
 bool BleKey::begin(const char* deviceName) {
@@ -60,12 +69,14 @@ bool BleKey::begin(const char* deviceName) {
     setupHid();
 
     if (!server.start()) {
+        teardown(false);
         return false;
     }
     hid->setBatteryLevel(_battery);
 
     setupAdvertising();
     if (!BLE.getAdvertising().start()) {
+        teardown(false);
         return false;
     }
 
@@ -73,17 +84,13 @@ bool BleKey::begin(const char* deviceName) {
     return true;
 }
 
-void BleKey::end() {
+void BleKey::end(bool releaseMemory) {
     if (!_active) {
         return;
     }
 
-    BLE.end(true);
-    server             = BLEServer();
-    hid                = nullptr;
-    hidReportChar      = BLECharacteristic();
-    hidMediaReportChar = BLECharacteristic();
-    _active            = false;
+    teardown(releaseMemory);
+    _active = false;
 }
 
 void BleKey::press(Key key) {

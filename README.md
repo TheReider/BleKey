@@ -91,7 +91,7 @@ void loop() {
 | Method | Description |
 | --- | --- |
 | `bool begin(const char* deviceName = "ESP32 BleKey")` | Starts BLE, HID and battery services, and advertising. |
-| `void end()` | Stops BLE. |
+| `void end(bool releaseMemory = false)` | Stops BLE. Call `begin()` again to restart. With `true`, the Bluetooth controller RAM is freed for other use, and BLE cannot be restarted until the ESP32 reboots. |
 | `bool isConnected() const` | `true` while a host is connected. |
 | `void setBatteryLevel(uint8_t percent)` | Battery level 0–100. Notifies the host when connected. |
 | `void setSecureConnections(bool enable)` | Use LE Secure Connections for pairing (default: `true`). Set to `false` only for old hosts that cannot pair otherwise. Call before `begin()`. |

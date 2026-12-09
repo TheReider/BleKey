@@ -13,13 +13,12 @@
 class BleKey {
 public:
     bool begin(const char* deviceName = "ESP32 BleKey");
-    void end();
+    void end(bool releaseMemory = false); // releaseMemory = true frees RAM but BLE cant be started again until the ESP32 restarts
 
     bool isConnected() const;
     void setBatteryLevel(uint8_t percent);
 
-    // LE Secure Connections pairing (default: on)
-    void setSecureConnections(bool enable);
+    void setSecureConnections(bool enable); // LE Secure Connections pairing (default: on)
 
     void press(Key key);
     void release(Key key);
