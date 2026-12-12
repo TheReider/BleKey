@@ -38,12 +38,11 @@ Requires an ESP32 with Bluetooth LE and the [Arduino-ESP32](https://github.com/e
 
 ## Installation
 
-### Arduino IDE (ZIP)
+### Arduino IDE (Library Manager)
 
-1. Install the [ESP32 board support](https://github.com/espressif/arduino-esp32#installation-instructions) in the Arduino IDE.
-2. On GitHub, choose **Code → Download ZIP**.
-3. In the Arduino IDE: **Sketch → Include Library → Add .ZIP Library…** and select the ZIP.
-4. Open **File → Examples → ESP32 BleKey → BleConnection**.
+1. Install the [ESP32 board support](https://github.com/espressif/arduino-esp32#installation-instructions) (core 4.x) in the Arduino IDE.
+2. Open **Tools → Manage Libraries…**, search for **ESP32 BleKey** and click **Install**.
+3. Open **File → Examples → ESP32 BleKey → BleConnection**.
 
 ### Manual
 
